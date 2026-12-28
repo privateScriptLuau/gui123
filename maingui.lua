@@ -7,19 +7,24 @@ local UIS = game:GetService("UserInputService")
 local LOGO = "rbxthumb://type=Asset&id=76709341838916&w=150&h=150"
 local me = Players.LocalPlayer
 
--- LUCIDE-ICONS: PNG von lucide.dev in Roblox hochladen und die ID hier eintragen
+-- LUCIDE-ICONS (Asset-IDs aus der Fluent-Library von dawid-scripts)
 local ICONS = {
-	["house"] = 0,
-	["settings"] = 0,
-	["sparkles"] = 0,
-	["user"] = 0,
-	["swords"] = 0,
+	house = 10723407389,
+	settings = 10734950309,
+	gift = 10723396402,
+	gamepad = 10723395457,
+	gem = 10723396000,
+	ghost = 10723396107,
+	globe = 10723404337,
+	hammer = 10723405360,
 }
+ICONS.sparkles = ICONS.gift
+ICONS.user = ICONS.ghost
 
 ---------------------------------------------------------------- UI-Bibliothek
 local WHITE = Color3.new(1, 1, 1)
-local ACCENT = Color3.fromRGB(96, 205, 255)
-local DARK = Color3.fromRGB(32, 32, 32)
+local ACCENT = Color3.fromRGB(214, 48, 62)
+local DARK = Color3.fromRGB(14, 34, 26)
 
 local function make(class, props, parent)
 	local object = Instance.new(class)
@@ -151,7 +156,7 @@ local top = make("Frame", { Size = UDim2.fromOffset(276, 64), BackgroundTranspar
 local pill = glass(make("Frame", { Size = UDim2.fromOffset(68, 28), Position = UDim2.fromOffset(14, 18) }, top), 14, 0.95)
 make("ImageLabel", { Image = LOGO, Size = UDim2.fromOffset(40, 40), Position = UDim2.fromOffset(92, 12), BackgroundTransparency = 1 }, top)
 local titleLabel = text(top, "Mac Hub", 17, { Font = Enum.Font.BuilderSansBold, Position = UDim2.fromOffset(142, 13), Size = UDim2.fromOffset(130, 20) })
-text(top, "Test GUI V1.0", 13, { TextTransparency = 0.45, Position = UDim2.fromOffset(142, 33), Size = UDim2.fromOffset(130, 18) })
+text(top, "🎄 Frohe Weihnachten", 13, { TextColor3 = Color3.fromRGB(232, 184, 72), Position = UDim2.fromOffset(142, 33), Size = UDim2.fromOffset(130, 18) })
 
 local function light(x, color, symbol)
 	local button = make("TextButton", { Text = "", TextSize = 13, Font = Enum.Font.BuilderSansBold, TextColor3 = Color3.fromRGB(60, 30, 20), BackgroundColor3 = color, AutoButtonColor = false, Size = UDim2.fromOffset(13, 13), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(x + 6, 32), ZIndex = 3 }, top)
@@ -182,7 +187,7 @@ stack(side, 2)
 make("Frame", { Size = UDim2.new(1, -28, 0, 1), Position = UDim2.new(0, 14, 1, -72), BackgroundColor3 = WHITE, BackgroundTransparency = 0.88 }, sidebar)
 local avatar = make("ImageLabel", { Image = `rbxthumb://type=AvatarHeadShot&id={me.UserId}&w=150&h=150`, Size = UDim2.fromOffset(46, 46), Position = UDim2.new(0, 14, 1, -60), BackgroundColor3 = WHITE, BackgroundTransparency = 0.85 }, sidebar)
 make("UICorner", { CornerRadius = UDim.new(1, 0) }, avatar)
-text(sidebar, "Willkommen zurück, " .. me.DisplayName, 14, { Font = Enum.Font.BuilderSansBold, Position = UDim2.new(0, 70, 1, -57), Size = UDim2.new(1, -80, 0, 20) })
+local greeting = text(sidebar, "", 14, { Font = Enum.Font.BuilderSansBold, Position = UDim2.new(0, 70, 1, -57), Size = UDim2.new(1, -80, 0, 20) })
 local clock = text(sidebar, "", 13, { TextTransparency = 0.45, Position = UDim2.new(0, 70, 1, -36), Size = UDim2.new(1, -80, 0, 18) })
 
 local DAYS = { "So", "Mo", "Di", "Mi", "Do", "Fr", "Sa" }
@@ -190,6 +195,11 @@ local MONTHS = { "Jan", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep",
 task.spawn(function()
 	while clock.Parent do
 		local now = os.date("*t")
+		local hello = if now.hour >= 5 and now.hour < 12 then "Good Morning"
+			elseif now.hour >= 12 and now.hour < 18 then "Good Afternoon"
+			elseif now.hour >= 18 and now.hour < 22 then "Good Evening"
+			else "Good Night"
+		greeting.Text = `{hello}, {me.DisplayName}`
 		clock.Text = string.format("%02d:%02d  ·  %s, %d %s %d", now.hour, now.min, DAYS[now.wday], now.day, MONTHS[now.month], now.year)
 		task.wait(5)
 	end
@@ -234,8 +244,9 @@ local function addTab(name, icon)
 	theme(tile, function(c) tile.BackgroundColor3 = c end)
 	glow(tile, 3, 2)
 	local id = type(icon) == "number" and icon or ICONS[icon] or 0
+	local source = ICONS[icon] and `rbxassetid://{id}` or `rbxthumb://type=Asset&id={id}&w=150&h=150`
 	if id > 0 then
-		make("ImageLabel", { Image = `rbxthumb://type=Asset&id={id}&w=150&h=150`, BackgroundTransparency = 1, Size = UDim2.fromOffset(20, 20), Position = UDim2.fromOffset(4, 4) }, tile)
+		make("ImageLabel", { Image = source, BackgroundTransparency = 1, Size = UDim2.fromOffset(20, 20), Position = UDim2.fromOffset(4, 4) }, tile)
 	else
 		text(tile, string.sub(name, 1, 1), 16, { Font = Enum.Font.BuilderSansBold, TextXAlignment = Enum.TextXAlignment.Center })
 	end
@@ -542,13 +553,13 @@ end)
 
 local colors = section(settingsPage, "Farben")
 for _, preset in {
-	{ "Fluent", Color3.fromRGB(96, 205, 255) }, { "Orange", Color3.fromRGB(255, 146, 48) }, { "Blau", Color3.fromRGB(10, 132, 255) },
+	{ "Weihnachtsrot", Color3.fromRGB(214, 48, 62) }, { "Gold", Color3.fromRGB(232, 184, 72) }, { "Fluent", Color3.fromRGB(96, 205, 255) }, { "Orange", Color3.fromRGB(255, 146, 48) }, { "Blau", Color3.fromRGB(10, 132, 255) },
 	{ "Lila", Color3.fromRGB(175, 82, 222) }, { "Pink", Color3.fromRGB(255, 55, 95) },
 	{ "Grün", Color3.fromRGB(48, 209, 88) },
 } do
 	addButton(colors, preset[1], function() setAccent(preset[2]) end)
 end
-local rgb = { 96, 205, 255 }
+local rgb = { 214, 48, 62 }
 for index, name in { "Rot", "Grün", "Blau" } do
 	addSlider(colors, name, 0, 255, rgb[index], function(value)
 		rgb[index] = value
@@ -586,19 +597,19 @@ theme(shine, function(c) shine.BackgroundColor3 = c end)
 -- Schwebende Partikel
 local particles = make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1 }, backdrop)
 local random = Random.new()
-for _ = 1, 28 do
+for _ = 1, 55 do
 	local size = random:NextInteger(2, 6)
 	local dot = make("Frame", { Size = UDim2.fromOffset(size, size), BackgroundTransparency = 1 }, particles)
 	make("UICorner", { CornerRadius = UDim.new(1, 0) }, dot)
-	theme(dot, function(c) dot.BackgroundColor3 = c end)
+	dot.BackgroundColor3 = WHITE
 	task.spawn(function()
 		task.wait(random:NextNumber(0, 5))
 		while dot.Parent do
 			local x = random:NextNumber(0.03, 0.97)
 			local duration = random:NextNumber(5, 11)
-			dot.Position = UDim2.fromScale(x, 1)
+			dot.Position = UDim2.fromScale(x, 0)
 			dot.BackgroundTransparency = 0.25
-			Tween:Create(dot, TweenInfo.new(duration, Enum.EasingStyle.Sine), { Position = UDim2.fromScale(x + random:NextNumber(-0.1, 0.1), 0), BackgroundTransparency = 1 }):Play()
+			Tween:Create(dot, TweenInfo.new(duration, Enum.EasingStyle.Sine), { Position = UDim2.fromScale(x + random:NextNumber(-0.1, 0.1), 1), BackgroundTransparency = 0.8 }):Play()
 			task.wait(duration)
 		end
 	end)
@@ -633,13 +644,13 @@ end)
 local fxPage = addTab("Effekte", "sparkles")
 pages[fxPage].LayoutOrder = 10001
 local fx = section(fxPage, "An / Aus")
-addSwitch(fx, "Partikel", true, function(on) particles.Visible = on end)
+addSwitch(fx, "Schnee", true, function(on) particles.Visible = on end)
 addSwitch(fx, "Farbverlauf", true, function(on) shine.Visible = on end)
 addSwitch(fx, "FPS-Anzeige", true, function(on) hud.Visible = on end)
 
 local themes = section(fxPage, "Hintergrund")
 for _, entry in {
-	{ "Dunkel", DARK }, { "Mitternacht", Color3.fromRGB(14, 20, 44) },
+	{ "Tannengrün", DARK }, { "Dunkel", Color3.fromRGB(32, 32, 32) }, { "Mitternacht", Color3.fromRGB(14, 20, 44) },
 	{ "Schwarz", Color3.fromRGB(6, 6, 8) }, { "Weinrot", Color3.fromRGB(40, 12, 20) },
 } do
 	addButton(themes, entry[1], function()
