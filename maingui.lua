@@ -18,8 +18,8 @@ local ICONS = {
 
 ---------------------------------------------------------------- UI-Bibliothek
 local WHITE = Color3.new(1, 1, 1)
-local ACCENT = Color3.fromRGB(255, 146, 48)
-local DARK = Color3.fromRGB(32, 31, 33)
+local ACCENT = Color3.fromRGB(96, 205, 255)
+local DARK = Color3.fromRGB(32, 32, 32)
 
 local function make(class, props, parent)
 	local object = Instance.new(class)
@@ -114,7 +114,7 @@ local function card(parent, height)
 		Text = "", AutoButtonColor = false,
 		Size = UDim2.new(1, 0, 0, height or 38), LayoutOrder = nextOrder(),
 	}, parent)
-	glass(button, 9)
+	glass(button, 6)
 	button.ClipsDescendants = true
 	local press = make("UIScale", {}, button)
 	button.InputBegan:Connect(function(input)
@@ -142,7 +142,7 @@ local window = make("Frame", {
 	Size = UDim2.fromOffset(760, 560), AnchorPoint = Vector2.new(0.5, 0.5),
 	Position = UDim2.fromScale(0.5, 0.5), Visible = false, Active = true,
 }, gui)
-glass(window, 18)
+glass(window, 10)
 window.BackgroundColor3 = DARK
 window.BackgroundTransparency = 0.08
 local scale = make("UIScale", {}, window)
@@ -218,13 +218,17 @@ local pages = {}
 local function showPage(page)
 	for other, button in pages do
 		other.Visible = other == page
-		tween(button, { BackgroundTransparency = other == page and 0.88 or 1 })
+		tween(button, { BackgroundTransparency = other == page and 0.92 or 1 })
+		tween(button.Marker, { Size = UDim2.fromOffset(3, other == page and 20 or 0) })
 	end
 end
 
 local function addTab(name, icon)
 	local button = make("TextButton", { Name = name, Text = "", AutoButtonColor = false, BackgroundColor3 = WHITE, BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 46), LayoutOrder = nextOrder() }, side)
-	make("UICorner", { CornerRadius = UDim.new(1, 0) }, button)
+	make("UICorner", { CornerRadius = UDim.new(0, 6) }, button)
+	local marker = make("Frame", { Name = "Marker", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 1, 0.5, 0), Size = UDim2.fromOffset(3, 0) }, button)
+	make("UICorner", {}, marker)
+	theme(marker, function(c) marker.BackgroundColor3 = c end)
 	local tile = make("Frame", { Size = UDim2.fromOffset(28, 28), Position = UDim2.fromOffset(12, 9) }, button)
 	make("UICorner", { CornerRadius = UDim.new(0, 8) }, tile)
 	theme(tile, function(c) tile.BackgroundColor3 = c end)
@@ -275,27 +279,42 @@ local function addLabel(parent, value)
 	return text(row, value, 14, { Position = UDim2.fromOffset(12, 0), Size = UDim2.new(1, -24, 1, 0) })
 end
 
-local function addButton(parent, title, callback)
+local function titles(row, title, desc, right)
+	if desc then
+		row.Size = UDim2.new(1, 0, 0, 56)
+		text(row, title, 14, { Position = UDim2.fromOffset(14, 9), Size = UDim2.new(1, -right, 0, 20) })
+		text(row, desc, 12, { TextTransparency = 0.45, Position = UDim2.fromOffset(14, 29), Size = UDim2.new(1, -right, 0, 18) })
+	else
+		row.Size = UDim2.new(1, 0, 0, 44)
+		text(row, title, 14, { Position = UDim2.fromOffset(14, 0), Size = UDim2.new(1, -right, 1, 0) })
+	end
+end
+
+local function addButton(parent, title, callback, desc)
 	local row = card(parent)
-	text(row, title, 14, { Position = UDim2.fromOffset(12, 0), Size = UDim2.new(1, -40, 1, 0) })
-	local arrow = text(row, "›", 20, { Position = UDim2.new(1, -22, 0, -1) })
+	titles(row, title, desc, 44)
+	local arrow = text(row, "›", 20, { Position = UDim2.new(1, -24, 0, -1) })
 	theme(arrow, function(c) arrow.TextColor3 = c end)
 	row.Activated:Connect(callback)
 end
 
-local function addSwitch(parent, title, default, callback)
+local function addSwitch(parent, title, default, callback, desc)
 	local row, state = card(parent), default
-	text(row, title, 14, { Position = UDim2.fromOffset(12, 0), Size = UDim2.new(1, -70, 1, 0) })
-	local track = make("Frame", { Size = UDim2.fromOffset(40, 22), Position = UDim2.new(1, -50, 0.5, -11) }, row)
+	titles(row, title, desc, 76)
+	local track = make("Frame", { Size = UDim2.fromOffset(40, 20), AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -14, 0.5, 0) }, row)
 	make("UICorner", { CornerRadius = UDim.new(1, 0) }, track)
-	local knob = make("Frame", { Size = UDim2.fromOffset(16, 16), BackgroundColor3 = WHITE }, track)
+	local outline = make("UIStroke", { Color = Color3.fromRGB(160, 160, 160) }, track)
+	local knob = make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(12, 12) }, track)
 	make("UICorner", { CornerRadius = UDim.new(1, 0) }, knob)
 	local function set(value)
 		state = value
-		tween(track, { BackgroundColor3 = state and Color3.fromRGB(48, 209, 88) or Color3.fromRGB(84, 84, 90) })
-		tween(knob, { Position = UDim2.fromOffset(state and 21 or 3, 3) })
+		tween(track, { BackgroundColor3 = ACCENT, BackgroundTransparency = state and 0 or 1 })
+		tween(outline, { Transparency = state and 1 or 0 })
+		tween(knob, { Position = UDim2.fromOffset(state and 30 or 10, 10), BackgroundColor3 = state and Color3.fromRGB(20, 20, 20) or Color3.fromRGB(200, 200, 200) })
 	end
 	theme(track, function() set(state) end)
+	row.MouseEnter:Connect(function() tween(knob, { Size = UDim2.fromOffset(14, 14) }) end)
+	row.MouseLeave:Connect(function() tween(knob, { Size = UDim2.fromOffset(12, 12) }) end)
 	row.Activated:Connect(function()
 		set(not state)
 		callback(state)
@@ -311,6 +330,11 @@ local function addSlider(parent, title, min, max, default, callback)
 	make("UICorner", {}, bar)
 	make("UICorner", {}, fill)
 	theme(fill, function(c) fill.BackgroundColor3 = c end)
+	local thumb = make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(1, 0.5), Size = UDim2.fromOffset(18, 18), BackgroundColor3 = Color3.fromRGB(69, 69, 69) }, fill)
+	make("UICorner", { CornerRadius = UDim.new(1, 0) }, thumb)
+	local core = make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(9, 9) }, thumb)
+	make("UICorner", { CornerRadius = UDim.new(1, 0) }, core)
+	theme(core, function(c) core.BackgroundColor3 = c end)
 	local dragging = false
 	local function update(input)
 		local alpha = math.clamp((input.Position.X - bar.AbsolutePosition.X) / bar.AbsoluteSize.X, 0, 1)
@@ -518,13 +542,13 @@ end)
 
 local colors = section(settingsPage, "Farben")
 for _, preset in {
-	{ "Orange", Color3.fromRGB(255, 146, 48) }, { "Blau", Color3.fromRGB(10, 132, 255) },
+	{ "Fluent", Color3.fromRGB(96, 205, 255) }, { "Orange", Color3.fromRGB(255, 146, 48) }, { "Blau", Color3.fromRGB(10, 132, 255) },
 	{ "Lila", Color3.fromRGB(175, 82, 222) }, { "Pink", Color3.fromRGB(255, 55, 95) },
 	{ "Grün", Color3.fromRGB(48, 209, 88) },
 } do
 	addButton(colors, preset[1], function() setAccent(preset[2]) end)
 end
-local rgb = { 255, 146, 48 }
+local rgb = { 96, 205, 255 }
 for index, name in { "Rot", "Grün", "Blau" } do
 	addSlider(colors, name, 0, 255, rgb[index], function(value)
 		rgb[index] = value
@@ -555,7 +579,7 @@ local backdrop = make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundTranspa
 
 -- Farbverlauf, der von unten leuchtet
 local shine = make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 0.82 }, backdrop)
-make("UICorner", { CornerRadius = UDim.new(0, 18) }, shine)
+make("UICorner", { CornerRadius = UDim.new(0, 10) }, shine)
 make("UIGradient", { Rotation = 90, Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.55, 0.9), NumberSequenceKeypoint.new(1, 0) }) }, shine)
 theme(shine, function(c) shine.BackgroundColor3 = c end)
 
@@ -668,10 +692,10 @@ local hasTab = false
 local function wrapSection(box)
 	local Section = {}
 	function Section:Button(o)
-		addButton(box, o.Title, o.Callback or function() end)
+		addButton(box, o.Title, o.Callback or function() end, o.Desc)
 	end
 	function Section:Switch(o)
-		addSwitch(box, o.Title, o.Default == true, o.Callback or function() end)
+		addSwitch(box, o.Title, o.Default == true, o.Callback or function() end, o.Desc)
 	end
 	function Section:Slider(o)
 		local min, max = o.Min or 0, o.Max or 100
