@@ -1,6 +1,7 @@
 local Players = game:GetService("Players")
 local UIS = game:GetService("UserInputService")
 
+local Tween = game:GetService("TweenService")
 local WHITE = Color3.new(1, 1, 1)
 local BACK = Color3.fromRGB(21, 22, 23)
 local FIELD = Color3.fromRGB(37, 38, 40)
@@ -17,6 +18,10 @@ end
 local function round(object, radius)
 	make("UICorner", { CornerRadius = UDim.new(0, radius or 4) }, object)
 	return object
+end
+
+local function tween(object, goal, duration)
+	Tween:Create(object, TweenInfo.new(duration or 0.18, Enum.EasingStyle.Quint), goal):Play()
 end
 
 local order = 0
@@ -36,7 +41,11 @@ local function text(parent, value, props)
 end
 
 local function box(parent, color, size)
-	return round(make("TextButton", { Text = "", AutoButtonColor = false, BackgroundColor3 = color, BackgroundTransparency = 0.08, Size = size, LayoutOrder = nextOrder() }, parent))
+	local b = round(make("TextButton", { Text = "", AutoButtonColor = false, BackgroundColor3 = color, BackgroundTransparency = 0.08, Size = size, LayoutOrder = nextOrder() }, parent))
+	local edge = make("UIStroke", { Color = WHITE, Transparency = 1, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, b)
+	b.MouseEnter:Connect(function() tween(edge, { Transparency = 0.75 }) end)
+	b.MouseLeave:Connect(function() tween(edge, { Transparency = 1 }) end)
+	return b
 end
 
 local function group(parent)
@@ -100,8 +109,9 @@ local function container(parent, accent)
 		local Switch = {}
 		function Switch:Set(value)
 			state = value == true
-			mark.Text = state and "✓" or ""
-			check.BackgroundColor3 = state and accent or FIELD
+			mark.Text = "✓"
+			tween(mark, { TextTransparency = state and 0 or 1, TextSize = state and 14 or 6 })
+			tween(check, { BackgroundColor3 = state and accent or FIELD })
 			if callback then callback(state) end
 		end
 		row.Activated:Connect(function() Switch:Set(not state) end)
@@ -118,7 +128,7 @@ local function container(parent, accent)
 		function Slider:Set(value)
 			value = math.clamp(math.round(value), min, max)
 			local alpha = (value - min) / math.max(max - min, 1)
-			grab.Position = UDim2.new(alpha, -35 * alpha, 0, 0)
+			tween(grab, { Position = UDim2.new(alpha, -35 * alpha, 0, 0) }, 0.1)
 			number.Text = tostring(value)
 			if callback then callback(value) end
 		end
@@ -141,7 +151,7 @@ local function container(parent, accent)
 		list.Visible = false
 		header.Activated:Connect(function()
 			list.Visible = not list.Visible
-			arrow.Rotation = list.Visible and 180 or 0
+			tween(arrow, { Rotation = list.Visible and 180 or 0 })
 		end)
 		local Dropdown = {}
 		function Dropdown:Add(option)
@@ -241,6 +251,9 @@ function Library:AddWindow(title, options)
 	count += 1
 
 	local top = round(make("Frame", { Size = UDim2.new(1, 0, 0, 26), BackgroundColor3 = accent, BackgroundTransparency = 0.05, Active = true }, window), 6)
+	make("UIGradient", { Rotation = 90, Color = ColorSequence.new(WHITE, Color3.fromRGB(190, 190, 200)) }, top)
+	local pop = make("UIScale", { Scale = 0.85 }, window)
+	tween(pop, { Scale = 1 }, 0.3)
 	local arrow = make("TextButton", { Text = "▼", TextSize = 12, TextColor3 = WHITE, BackgroundTransparency = 1, Size = UDim2.fromOffset(26, 26) }, top)
 	text(top, title, { Font = Enum.Font.GothamBold, Position = UDim2.fromOffset(28, 0), Size = UDim2.new(1, -32, 1, 0) })
 
@@ -254,7 +267,7 @@ function Library:AddWindow(title, options)
 
 	local startPosition, startSize
 	drag(top, function() startPosition = window.Position end, function(delta)
-		window.Position = startPosition + UDim2.fromOffset(delta.X, delta.Y)
+		tween(window, { Position = startPosition + UDim2.fromOffset(delta.X, delta.Y) }, 0.08)
 	end)
 	drag(grip, function() startSize = window.Size end, function(delta)
 		window.Size = UDim2.fromOffset(math.max(minimum.X, startSize.X.Offset + delta.X), math.max(minimum.Y, startSize.Y.Offset + delta.Y))
@@ -264,9 +277,9 @@ function Library:AddWindow(title, options)
 	arrow.Activated:Connect(function()
 		if open then fullSize = window.Size end
 		open = not open
-		arrow.Text = open and "▼" or "▶"
-		tabs.Visible, line.Visible, body.Visible, grip.Visible = open, open, open, open and resizable
-		window.Size = open and fullSize or UDim2.fromOffset(fullSize.X.Offset, 26)
+		tween(arrow, { Rotation = open and 0 or -90 })
+		grip.Visible = open and resizable
+		tween(window, { Size = open and fullSize or UDim2.fromOffset(fullSize.X.Offset, 26) }, 0.25)
 	end)
 	UIS.InputBegan:Connect(function(input, processed)
 		if not processed and input.KeyCode == (options.toggle_key or Enum.KeyCode.RightShift) then
@@ -278,7 +291,7 @@ function Library:AddWindow(title, options)
 	local function show(page)
 		for other, tab in pages do
 			other.Visible = other == page
-			tab.BackgroundTransparency = other == page and 0 or 1
+			tween(tab, { BackgroundTransparency = other == page and 0 or 1 })
 		end
 	end
 
@@ -293,7 +306,11 @@ function Library:AddWindow(title, options)
 		local first = next(pages) == nil
 		pages[page] = tab
 		tab.BackgroundTransparency = 1
-		tab.Activated:Connect(function() show(page) end)
+		tab.Activated:Connect(function()
+			show(page)
+			page.Position = UDim2.fromOffset(12, 0)
+			tween(page, { Position = UDim2.fromOffset(0, 0) })
+		end)
 		if first then show(page) end
 		local Tab = container(page, accent)
 		function Tab:Show() show(page) end
