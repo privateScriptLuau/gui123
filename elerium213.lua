@@ -1,33 +1,22 @@
--- ModuleScript (require) oder Raw-Datei
 local Players = game:GetService("Players")
 local UIS = game:GetService("UserInputService")
-local Tween = game:GetService("TweenService")
 
 local WHITE = Color3.new(1, 1, 1)
-local ACCENT = Color3.fromRGB(41, 74, 122)
-local DARK = Color3.fromRGB(15, 15, 18)
+local BACK = Color3.fromRGB(21, 22, 23)
+local FIELD = Color3.fromRGB(37, 38, 40)
+local GRAB = Color3.fromRGB(70, 71, 74)
 
 local function make(class, props, parent)
 	local object = Instance.new(class)
-	if object:IsA("GuiObject") then
-		object.BorderSizePixel = 0
-	end
-	for key, value in props do
-		object[key] = value
-	end
+	if object:IsA("GuiObject") then object.BorderSizePixel = 0 end
+	for key, value in props do object[key] = value end
 	object.Parent = parent
 	return object
 end
 
-local function glass(object, transparency, radius)
-	object.BackgroundTransparency = transparency
-	make("UICorner", { CornerRadius = UDim.new(0, radius or 3) }, object)
-	make("UIStroke", { Color = WHITE, Transparency = 0.82, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, object)
+local function round(object, radius)
+	make("UICorner", { CornerRadius = UDim.new(0, radius or 4) }, object)
 	return object
-end
-
-local function stack(parent, direction)
-	make("UIListLayout", { Padding = UDim.new(0, 5), SortOrder = Enum.SortOrder.LayoutOrder, FillDirection = direction or Enum.FillDirection.Vertical }, parent)
 end
 
 local order = 0
@@ -36,25 +25,33 @@ local function nextOrder()
 	return order
 end
 
-local function button(parent, value, size)
-	local object = make("TextButton", { Text = value, TextSize = 14, Font = Enum.Font.Code, TextColor3 = WHITE, AutoButtonColor = false, Size = size or UDim2.new(1, 0, 0, 28), LayoutOrder = nextOrder() }, parent)
-	object.BackgroundColor3 = ACCENT
-	glass(object, 0.35)
-	object.MouseEnter:Connect(function() object.BackgroundTransparency = 0.15 end)
-	object.MouseLeave:Connect(function() object.BackgroundTransparency = 0.35 end)
-	return object
+local function stack(parent, horizontal)
+	make("UIListLayout", { Padding = UDim.new(0, 5), SortOrder = Enum.SortOrder.LayoutOrder, FillDirection = horizontal and Enum.FillDirection.Horizontal or Enum.FillDirection.Vertical }, parent)
+end
+
+local function text(parent, value, props)
+	local label = make("TextLabel", { Text = value, TextSize = 13, Font = Enum.Font.GothamMedium, TextColor3 = WHITE, BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), TextXAlignment = Enum.TextXAlignment.Left }, parent)
+	for key, val in props or {} do label[key] = val end
+	return label
+end
+
+local function box(parent, color, size)
+	return round(make("TextButton", { Text = "", AutoButtonColor = false, BackgroundColor3 = color, BackgroundTransparency = 0.08, Size = size, LayoutOrder = nextOrder() }, parent))
+end
+
+local function group(parent)
+	local frame = make("Frame", { Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, LayoutOrder = nextOrder() }, parent)
+	stack(frame)
+	return frame
 end
 
 local function isPress(input)
 	return input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch
 end
 
--- ruft onMove mit der Verschiebung auf, solange gedrückt wird
-local function draggable(handle, onStart, onMove)
+local function drag(handle, onStart, onMove)
 	handle.InputBegan:Connect(function(input)
-		if not isPress(input) then
-			return
-		end
+		if not isPress(input) then return end
 		local start = input.Position
 		onStart()
 		local move = UIS.InputChanged:Connect(function(change)
@@ -72,41 +69,57 @@ local function draggable(handle, onStart, onMove)
 	end)
 end
 
-local function container(parent)
-	local Container = {}
+local function container(parent, accent)
+	local C = {}
 
-	function Container:AddLabel(value)
-		return make("TextLabel", { Text = value, TextSize = 14, Font = Enum.Font.Code, TextColor3 = WHITE, TextXAlignment = Enum.TextXAlignment.Left, BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 20), LayoutOrder = nextOrder() }, parent)
+	local function small(holder, title, callback)
+		local b = box(holder, accent, UDim2.fromOffset(0, 20))
+		b.AutomaticSize = Enum.AutomaticSize.X
+		make("UIPadding", { PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 8) }, b)
+		text(b, title, { AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromScale(0, 1) })
+		b.Activated:Connect(function() if callback then callback() end end)
+		return b
 	end
 
-	function Container:AddButton(title, callback)
-		button(parent, title).Activated:Connect(callback)
+	function C:AddLabel(value)
+		return text(parent, value, { Size = UDim2.new(1, 0, 0, 18), LayoutOrder = nextOrder() })
 	end
 
-	function Container:AddSwitch(title, callback)
+	function C:AddButton(title, callback)
+		return small(parent, title, callback)
+	end
+
+	function C:AddSwitch(title, callback)
 		local state = false
-		local row = button(parent, "[  ]  " .. title)
-		row.TextXAlignment = Enum.TextXAlignment.Left
-		make("UIPadding", { PaddingLeft = UDim.new(0, 8) }, row)
+		local row = make("TextButton", { Text = "", BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 20), LayoutOrder = nextOrder() }, parent)
+		local check = box(row, FIELD, UDim2.fromOffset(20, 20))
+		check.Active = false
+		check.Interactable = false
+		local mark = text(check, "", { TextXAlignment = Enum.TextXAlignment.Center })
+		text(row, title, { Position = UDim2.fromOffset(24, 0), Size = UDim2.new(1, -24, 1, 0) })
 		local Switch = {}
 		function Switch:Set(value)
 			state = value == true
-			row.Text = (state and "[✓]  " or "[  ]  ") .. title
+			mark.Text = state and "✓" or ""
+			check.BackgroundColor3 = state and accent or FIELD
 			if callback then callback(state) end
 		end
 		row.Activated:Connect(function() Switch:Set(not state) end)
 		return Switch
 	end
 
-	function Container:AddSlider(title, callback, options)
+	function C:AddSlider(title, callback, options)
 		local min, max = options and options.min or 0, options and options.max or 100
-		local bar = button(parent, `{title}: {min}`)
-		local fill = make("Frame", { BackgroundColor3 = WHITE, BackgroundTransparency = 0.75, Size = UDim2.fromScale(0, 1) }, bar)
+		local bar = box(parent, FIELD, UDim2.new(1, 0, 0, 20))
+		local grab = round(make("Frame", { BackgroundColor3 = GRAB, Size = UDim2.new(0, 35, 1, 0) }, bar))
+		text(bar, title, { TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 2 })
+		local number = text(bar, tostring(min), { TextXAlignment = Enum.TextXAlignment.Right, Size = UDim2.new(1, -22, 1, 0), ZIndex = 2 })
 		local Slider = {}
 		function Slider:Set(value)
 			value = math.clamp(math.round(value), min, max)
-			fill.Size = UDim2.fromScale((value - min) / math.max(max - min, 1), 1)
-			bar.Text = `{title}: {value}`
+			local alpha = (value - min) / math.max(max - min, 1)
+			grab.Position = UDim2.new(alpha, -35 * alpha, 0, 0)
+			number.Text = tostring(value)
 			if callback then callback(value) end
 		end
 		local function fromX(x)
@@ -114,54 +127,29 @@ local function container(parent)
 				Slider:Set(min + (max - min) * math.clamp((x - bar.AbsolutePosition.X) / bar.AbsoluteSize.X, 0, 1))
 			end
 		end
-		bar.InputBegan:Connect(function(input)
-			if isPress(input) then fromX(input.Position.X) end
-		end)
-		draggable(bar, function() end, function(_, position) fromX(position.X) end)
+		bar.InputBegan:Connect(function(input) if isPress(input) then fromX(input.Position.X) end end)
+		drag(bar, function() end, function(_, position) fromX(position.X) end)
 		return Slider
 	end
 
-	function Container:AddTextBox(placeholder, callback, options)
-		local box = make("TextBox", { Text = "", PlaceholderText = placeholder, ClearTextOnFocus = false, TextSize = 14, Font = Enum.Font.Code, TextColor3 = WHITE, BackgroundColor3 = WHITE, Size = UDim2.new(1, 0, 0, 28), LayoutOrder = nextOrder() }, parent)
-		glass(box, 0.93)
-		box.FocusLost:Connect(function(enter)
-			if not enter then return end
-			if callback then callback(box.Text) end
-			if not options or options.clear ~= false then box.Text = "" end
+	function C:AddDropdown(title, callback)
+		local holder = group(parent)
+		local header = box(holder, FIELD, UDim2.new(1, -20, 0, 20))
+		local label = text(header, title, { Position = UDim2.fromOffset(21, 0), Size = UDim2.new(1, -50, 1, 0), Font = Enum.Font.GothamBold })
+		local arrow = text(header, "⌄", { TextSize = 20, Font = Enum.Font.GothamBold, Position = UDim2.new(1, -28, 0, -4), Size = UDim2.fromOffset(18, 20) })
+		local list = group(holder)
+		list.Visible = false
+		header.Activated:Connect(function()
+			list.Visible = not list.Visible
+			arrow.Rotation = list.Visible and 180 or 0
 		end)
-		return box
-	end
-
-	function Container:AddKeybind(title, callback, options)
-		local key = options and options.standard or Enum.KeyCode.E
-		local waiting = false
-		local row = button(parent, `{title}: {key.Name}`)
-		row.Activated:Connect(function()
-			waiting = true
-			row.Text = title .. ": ..."
-		end)
-		UIS.InputBegan:Connect(function(input, processed)
-			if waiting and input.UserInputType == Enum.UserInputType.Keyboard then
-				waiting, key = false, input.KeyCode
-				row.Text = `{title}: {key.Name}`
-			elseif not processed and input.KeyCode == key and row.Parent and callback then
-				callback()
-			end
-		end)
-	end
-
-	function Container:AddDropdown(title, callback)
-		local folder = make("Frame", { Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, LayoutOrder = nextOrder() }, parent)
-		stack(folder)
-		local header = button(folder, title .. "  ▼")
-		local list = make("Frame", { Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, Visible = false, LayoutOrder = nextOrder() }, folder)
-		stack(list)
-		header.Activated:Connect(function() list.Visible = not list.Visible end)
 		local Dropdown = {}
 		function Dropdown:Add(option)
-			button(list, tostring(option)).Activated:Connect(function()
-				header.Text = `{title}: {option}  ▼`
-				list.Visible = false
+			local item = box(list, FIELD, UDim2.new(1, -20, 0, 20))
+			text(item, tostring(option), { Position = UDim2.fromOffset(21, 0) })
+			item.Activated:Connect(function()
+				label.Text = tostring(option)
+				list.Visible, arrow.Rotation = false, 0
 				if callback then callback(option) end
 			end)
 			return Dropdown
@@ -169,142 +157,146 @@ local function container(parent)
 		return Dropdown
 	end
 
-	function Container:AddColorPicker(callback)
-		local inner = Container:AddFolder("Farbe")
+	function C:AddTextBox(placeholder, callback, options)
+		local input = round(make("TextBox", { Text = "", PlaceholderText = placeholder, ClearTextOnFocus = false, TextSize = 13, Font = Enum.Font.GothamMedium, TextColor3 = WHITE, BackgroundColor3 = FIELD, Size = UDim2.new(1, 0, 0, 20), LayoutOrder = nextOrder() }, parent))
+		input.FocusLost:Connect(function(enter)
+			if not enter then return end
+			if callback then callback(input.Text) end
+			if not options or options.clear ~= false then input.Text = "" end
+		end)
+		return input
+	end
+
+	function C:AddKeybind(title, callback, options)
+		local key = options and options.standard or Enum.KeyCode.E
+		local waiting = false
+		local b
+		b = small(parent, `{title}: {key.Name}`, function() waiting = true end)
+		local label = b:FindFirstChildOfClass("TextLabel")
+		UIS.InputBegan:Connect(function(input, processed)
+			if waiting and input.UserInputType == Enum.UserInputType.Keyboard then
+				waiting, key = false, input.KeyCode
+				label.Text = `{title}: {key.Name}`
+			elseif not processed and input.KeyCode == key and b.Parent and callback then
+				callback()
+			end
+		end)
+	end
+
+	function C:AddFolder(title)
+		local header = box(parent, accent, UDim2.new(1, 0, 0, 20))
+		local label = text(header, "▶  " .. title, { Position = UDim2.fromOffset(6, 0) })
+		local inner = group(parent)
+		make("UIPadding", { PaddingLeft = UDim.new(0, 10) }, inner)
+		inner.Visible = false
+		header.Activated:Connect(function()
+			inner.Visible = not inner.Visible
+			label.Text = (inner.Visible and "▼  " or "▶  ") .. title
+		end)
+		return container(inner, accent)
+	end
+
+	function C:AddColorPicker(callback)
+		local folder = C:AddFolder("Color")
 		local rgb = { 255, 255, 255 }
 		for index, name in { "R", "G", "B" } do
-			inner:AddSlider(name, function(value)
+			folder:AddSlider(name, function(value)
 				rgb[index] = value
 				if callback then callback(Color3.fromRGB(rgb[1], rgb[2], rgb[3])) end
 			end, { min = 0, max = 255 })
 		end
 	end
 
-	function Container:AddConsole(options)
-		local box = make("TextBox", { Text = "", ClearTextOnFocus = false, MultiLine = true, TextEditable = not (options and options.readonly), TextWrapped = true, TextSize = 13, Font = Enum.Font.Code, TextColor3 = WHITE, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, BackgroundColor3 = Color3.new(), Size = UDim2.new(1, 0, 0, options and options.y or 120), ClipsDescendants = true, LayoutOrder = nextOrder() }, parent)
-		glass(box, 0.6)
+	function C:AddConsole(options)
+		local out = round(make("TextBox", { Text = "", ClearTextOnFocus = false, MultiLine = true, TextEditable = not (options and options.readonly), TextWrapped = true, TextSize = 13, Font = Enum.Font.Code, TextColor3 = WHITE, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, BackgroundColor3 = FIELD, ClipsDescendants = true, Size = UDim2.new(1, 0, 0, options and options.y or 120), LayoutOrder = nextOrder() }, parent))
 		local Console = {}
-		function Console:Get() return box.Text end
-		function Console:Set(value) box.Text = value end
-		function Console:Log(message) box.Text ..= message .. "\n" end
+		function Console:Get() return out.Text end
+		function Console:Set(value) out.Text = value end
+		function Console:Log(message) out.Text ..= message .. "\n" end
 		return Console
 	end
 
-	function Container:AddHorizontalAlignment()
-		local line = make("Frame", { Size = UDim2.new(1, 0, 0, 28), BackgroundTransparency = 1, LayoutOrder = nextOrder() }, parent)
-		stack(line, Enum.FillDirection.Horizontal)
+	function C:AddHorizontalAlignment()
+		local line = make("Frame", { Size = UDim2.new(1, 0, 0, 20), BackgroundTransparency = 1, LayoutOrder = nextOrder() }, parent)
+		stack(line, true)
 		local Row = {}
-		function Row:AddButton(title, callback)
-			button(line, title, UDim2.fromOffset(100, 28)).Activated:Connect(callback)
-		end
+		function Row:AddButton(title, callback) return small(line, title, callback) end
 		return Row
 	end
 
-	function Container:AddFolder(title)
-		local header = button(parent, "▸  " .. title)
-		local inner = make("Frame", { Size = UDim2.new(1, -12, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, Visible = false, LayoutOrder = nextOrder() }, parent)
-		make("UIPadding", { PaddingLeft = UDim.new(0, 12) }, inner)
-		stack(inner)
-		header.Activated:Connect(function()
-			inner.Visible = not inner.Visible
-			header.Text = (inner.Visible and "▾  " or "▸  ") .. title
-		end)
-		return container(inner)
-	end
-
-	function Container:AddDropdown(title, values, callback)
-		local folder = make("Frame", { Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, LayoutOrder = nextOrder() }, parent)
-		stack(folder)
-		local header = button(folder, title .. "  ▾")
-		local list = make("Frame", { Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, Visible = false, LayoutOrder = nextOrder() }, folder)
-		stack(list)
-		header.Activated:Connect(function() list.Visible = not list.Visible end)
-		for _, value in values do
-			button(list, tostring(value)).Activated:Connect(function()
-				header.Text = `{title}: {value}  ▾`
-				list.Visible = false
-				callback(value)
-			end)
-		end
-	end
-
-	return Container
+	return C
 end
 
-local gui = make("ScreenGui", { Name = "GlassWindow", ResetOnSpawn = false }, Players.LocalPlayer:WaitForChild("PlayerGui"))
-local windows = 0
+local gui = make("ScreenGui", { Name = "Elerium", ResetOnSpawn = false }, Players.LocalPlayer:WaitForChild("PlayerGui"))
 local Library = {}
+local count = 0
 
 function Library:AddWindow(title, options)
 	options = options or {}
-	ACCENT = options.main_color or Color3.fromRGB(41, 74, 122)
-	local minimum = options.min_size or Vector2.new(260, 200)
-	local window = make("Frame", { Size = UDim2.fromOffset(math.max(340, minimum.X), math.max(360, minimum.Y)), Position = UDim2.fromOffset(60 + windows * 360, 80), BackgroundColor3 = DARK, ClipsDescendants = true, Active = true }, gui)
-	glass(window, 0.28, 10)
-	windows += 1
+	local accent = options.main_color or Color3.fromRGB(41, 74, 122)
+	local minimum = options.min_size or Vector2.new(247, 336)
 
-	local top = make("Frame", { Size = UDim2.new(1, 0, 0, 32), BackgroundColor3 = ACCENT, Active = true }, window)
-	glass(top, 0.15, 6)
-	local arrow = button(top, "▾", UDim2.fromOffset(24, 24))
-	arrow.Position = UDim2.fromOffset(4, 4)
-	make("TextLabel", { Text = title, TextSize = 15, Font = Enum.Font.Code, TextColor3 = WHITE, TextXAlignment = Enum.TextXAlignment.Left, BackgroundTransparency = 1, Position = UDim2.fromOffset(36, 0), Size = UDim2.new(1, -70, 1, 0) }, top)
-	local close = button(top, "×", UDim2.fromOffset(24, 24))
-	close.Position = UDim2.new(1, -28, 0, 4)
-	close.Activated:Connect(function() window:Destroy() end)
+	local window = round(make("Frame", { Size = UDim2.fromOffset(minimum.X, minimum.Y), Position = UDim2.fromOffset(60 + count * (minimum.X + 16), 80), BackgroundColor3 = BACK, BackgroundTransparency = 0.12, ClipsDescendants = true, Active = true }, gui), 6)
+	make("UIStroke", { Color = WHITE, Transparency = 0.88 }, window)
+	count += 1
 
-	local tabs = make("ScrollingFrame", { Position = UDim2.fromOffset(8, 38), Size = UDim2.new(1, -16, 0, 28), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 0, CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.X, ScrollingDirection = Enum.ScrollingDirection.X }, window)
-	stack(tabs, Enum.FillDirection.Horizontal)
-	local body = make("Frame", { Position = UDim2.fromOffset(8, 72), Size = UDim2.new(1, -16, 1, -88), BackgroundTransparency = 1 }, window)
-	local grip = make("TextButton", { Text = "◢", TextSize = 12, TextColor3 = WHITE, TextTransparency = 0.5, BackgroundTransparency = 1, Size = UDim2.fromOffset(16, 16), Position = UDim2.new(1, -16, 1, -16) }, window)
+	local top = round(make("Frame", { Size = UDim2.new(1, 0, 0, 26), BackgroundColor3 = accent, BackgroundTransparency = 0.05, Active = true }, window), 6)
+	local arrow = make("TextButton", { Text = "▼", TextSize = 12, TextColor3 = WHITE, BackgroundTransparency = 1, Size = UDim2.fromOffset(26, 26) }, top)
+	text(top, title, { Font = Enum.Font.GothamBold, Position = UDim2.fromOffset(28, 0), Size = UDim2.new(1, -32, 1, 0) })
+
+	local tabs = round(make("Frame", { Position = UDim2.fromOffset(13, 30), Size = UDim2.new(1, -27, 0, 25), BackgroundColor3 = FIELD }, window))
+	stack(tabs, true)
+	local line = make("Frame", { Position = UDim2.fromOffset(13, 55), Size = UDim2.new(1, -27, 0, 2), BackgroundColor3 = accent }, window)
+	local body = make("Frame", { Position = UDim2.fromOffset(13, 62), Size = UDim2.new(1, -27, 1, -76), BackgroundTransparency = 1 }, window)
+	local grip = make("TextButton", { Text = "◢", TextSize = 10, TextColor3 = accent, BackgroundTransparency = 1, Size = UDim2.fromOffset(12, 12), Position = UDim2.new(1, -12, 1, -12) }, window)
+	local resizable = options.can_resize ~= false
+	grip.Visible = resizable
 
 	local startPosition, startSize
-	draggable(top, function() startPosition = window.Position end, function(delta)
+	drag(top, function() startPosition = window.Position end, function(delta)
 		window.Position = startPosition + UDim2.fromOffset(delta.X, delta.Y)
 	end)
-	draggable(grip, function() startSize = window.Size end, function(delta)
+	drag(grip, function() startSize = window.Size end, function(delta)
 		window.Size = UDim2.fromOffset(math.max(minimum.X, startSize.X.Offset + delta.X), math.max(minimum.Y, startSize.Y.Offset + delta.Y))
-	end)
-
-	if options.can_resize == false then grip:Destroy() end
-	UIS.InputBegan:Connect(function(input, processed)
-		if not processed and input.KeyCode == (options.toggle_key or Enum.KeyCode.RightShift) and window.Parent then
-			window.Visible = not window.Visible
-		end
 	end)
 
 	local open, fullSize = true, window.Size
 	arrow.Activated:Connect(function()
-		if open then
-			fullSize = window.Size
-		end
+		if open then fullSize = window.Size end
 		open = not open
-		arrow.Text = open and "▾" or "▸"
-		tabs.Visible, body.Visible, grip.Visible = open, open, open and options.can_resize ~= false
-		Tween:Create(window, TweenInfo.new(0.15), { Size = open and fullSize or UDim2.fromOffset(fullSize.X.Offset, 32) }):Play()
+		arrow.Text = open and "▼" or "▶"
+		tabs.Visible, line.Visible, body.Visible, grip.Visible = open, open, open, open and resizable
+		window.Size = open and fullSize or UDim2.fromOffset(fullSize.X.Offset, 26)
+	end)
+	UIS.InputBegan:Connect(function(input, processed)
+		if not processed and input.KeyCode == (options.toggle_key or Enum.KeyCode.RightShift) then
+			window.Visible = not window.Visible
+		end
 	end)
 
 	local pages = {}
-	local function select(page)
+	local function show(page)
 		for other, tab in pages do
 			other.Visible = other == page
-			tab.TextTransparency = other == page and 0 or 0.45
+			tab.BackgroundTransparency = other == page and 0 or 1
 		end
 	end
 
 	local Window = {}
 	function Window:AddTab(name)
-		local tab = button(tabs, name, UDim2.fromOffset(90, 26))
-		local page = make("ScrollingFrame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 3, CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y, Visible = false }, body)
+		local tab = box(tabs, GRAB, UDim2.fromOffset(0, 25))
+		tab.AutomaticSize = Enum.AutomaticSize.X
+		make("UIPadding", { PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 8) }, tab)
+		text(tab, name, { AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromScale(0, 1) })
+		local page = make("ScrollingFrame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ScrollBarThickness = 2, CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y, Visible = false }, body)
 		stack(page)
-		make("UIPadding", { PaddingRight = UDim.new(0, 6), PaddingLeft = UDim.new(0, 1), PaddingTop = UDim.new(0, 1) }, page)
 		local first = next(pages) == nil
 		pages[page] = tab
-		tab.Activated:Connect(function() select(page) end)
-		if first then
-			select(page)
-		end
-		local Tab = container(page)
-		function Tab:Show() select(page) end
+		tab.BackgroundTransparency = 1
+		tab.Activated:Connect(function() show(page) end)
+		if first then show(page) end
+		local Tab = container(page, accent)
+		function Tab:Show() show(page) end
 		return Tab
 	end
 	return Window
