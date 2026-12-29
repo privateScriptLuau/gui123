@@ -1,712 +1,219 @@
-
--- E L E R I U M  G L A S S
--- Original custom Roblox UI Library
-
+-- ModuleScript (require) oder Raw-Datei
 local Players = game:GetService("Players")
-local TweenService = game:GetService("TweenService")
-local UserInputService = game:GetService("UserInputService")
-local CoreGui = game:GetService("CoreGui")
+local UIS = game:GetService("UserInputService")
+local Tween = game:GetService("TweenService")
 
-local Player = Players.LocalPlayer
+local WHITE = Color3.new(1, 1, 1)
+local ACCENT = Color3.fromRGB(110, 165, 255)
+local DARK = Color3.fromRGB(20, 24, 34)
 
-local Elerium = {}
-
-Elerium.Theme = {
-    Background = Color3.fromRGB(12, 12, 20),
-    Sidebar = Color3.fromRGB(18, 17, 29),
-    Card = Color3.fromRGB(29, 27, 44),
-    CardHover = Color3.fromRGB(43, 38, 63),
-    Accent = Color3.fromRGB(155, 105, 255),
-    AccentDark = Color3.fromRGB(105, 65, 190),
-    Text = Color3.fromRGB(245, 242, 255),
-    Muted = Color3.fromRGB(155, 150, 175),
-    Border = Color3.fromRGB(100, 80, 145)
-}
-
-local function Create(class, properties, parent)
-    local object = Instance.new(class)
-
-    for property, value in pairs(properties or {}) do
-        object[property] = value
-    end
-
-    object.Parent = parent
-    return object
+local function make(class, props, parent)
+	local object = Instance.new(class)
+	if object:IsA("GuiObject") then
+		object.BorderSizePixel = 0
+	end
+	for key, value in props do
+		object[key] = value
+	end
+	object.Parent = parent
+	return object
 end
 
-local function Corner(parent, radius)
-    Create("UICorner", {
-        CornerRadius = UDim.new(0, radius or 10)
-    }, parent)
+local function glass(object, transparency, radius)
+	object.BackgroundTransparency = transparency
+	make("UICorner", { CornerRadius = UDim.new(0, radius or 6) }, object)
+	make("UIStroke", { Color = WHITE, Transparency = 0.82, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, object)
+	return object
 end
 
-local function Stroke(parent, color, transparency)
-    return Create("UIStroke", {
-        Color = color or Elerium.Theme.Border,
-        Transparency = transparency or 0.65,
-        Thickness = 1
-    }, parent)
+local function stack(parent, direction)
+	make("UIListLayout", { Padding = UDim.new(0, 5), SortOrder = Enum.SortOrder.LayoutOrder, FillDirection = direction or Enum.FillDirection.Vertical }, parent)
 end
 
-local function Gradient(parent, first, second, rotation)
-    Create("UIGradient", {
-        Color = ColorSequence.new({
-            ColorSequenceKeypoint.new(0, first),
-            ColorSequenceKeypoint.new(1, second)
-        }),
-        Rotation = rotation or 45
-    }, parent)
+local order = 0
+local function nextOrder()
+	order += 1
+	return order
 end
 
-local function Tween(object, properties, duration)
-    TweenService:Create(
-        object,
-        TweenInfo.new(duration or 0.2, Enum.EasingStyle.Quart, Enum.EasingDirection.Out),
-        properties
-    ):Play()
+local function button(parent, value, size)
+	local object = make("TextButton", { Text = value, TextSize = 14, Font = Enum.Font.BuilderSansMedium, TextColor3 = WHITE, BackgroundColor3 = WHITE, AutoButtonColor = false, Size = size or UDim2.new(1, 0, 0, 28), LayoutOrder = nextOrder() }, parent)
+	glass(object, 0.9)
+	object.MouseEnter:Connect(function() object.BackgroundTransparency = 0.82 end)
+	object.MouseLeave:Connect(function() object.BackgroundTransparency = 0.9 end)
+	return object
 end
 
-local function MakeLabel(parent, text, size, color, font)
-    return Create("TextLabel", {
-        BackgroundTransparency = 1,
-        Text = text or "",
-        TextColor3 = color or Elerium.Theme.Text,
-        TextSize = size or 14,
-        Font = font or Enum.Font.Gotham,
-        TextXAlignment = Enum.TextXAlignment.Left,
-        TextYAlignment = Enum.TextYAlignment.Center,
-        Size = UDim2.new(1, 0, 0, 22)
-    }, parent)
+local function isPress(input)
+	return input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch
 end
 
-local function MakeList(parent, padding)
-    local layout = Create("UIListLayout", {
-        Padding = UDim.new(0, padding or 8),
-        SortOrder = Enum.SortOrder.LayoutOrder
-    }, parent)
-
-    layout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
-        if parent:IsA("ScrollingFrame") then
-            parent.CanvasSize = UDim2.new(0, 0, 0, layout.AbsoluteContentSize.Y + 20)
-        else
-            parent.Size = UDim2.new(
-                parent.Size.X.Scale,
-                parent.Size.X.Offset,
-                0,
-                layout.AbsoluteContentSize.Y + 5
-            )
-        end
-    end)
-
-    return layout
+-- ruft onMove mit der Verschiebung auf, solange gedrückt wird
+local function draggable(handle, onStart, onMove)
+	handle.InputBegan:Connect(function(input)
+		if not isPress(input) then
+			return
+		end
+		local start = input.Position
+		onStart()
+		local move = UIS.InputChanged:Connect(function(change)
+			if change.UserInputType == Enum.UserInputType.MouseMovement or change == input then
+				onMove(change.Position - start, change.Position)
+			end
+		end)
+		local stop
+		stop = input.Changed:Connect(function()
+			if input.UserInputState == Enum.UserInputState.End then
+				move:Disconnect()
+				stop:Disconnect()
+			end
+		end)
+	end)
 end
 
--- WINDOW
-
-function Elerium:CreateWindow(options)
-    options = options or {}
-
-    local Window = {}
-    local Tabs = {}
-
-    local Screen = Create("ScreenGui", {
-        Name = "EleriumGlass",
-        ResetOnSpawn = false,
-        ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-    })
-
-    local parent
-    pcall(function()
-        if gethui then
-            parent = gethui()
-        end
-    end)
-
-    if not parent then
-        parent = CoreGui
-    end
-
-    local existing = parent:FindFirstChild("EleriumGlass")
-    if existing then
-        existing:Destroy()
-    end
-
-    Screen.Parent = parent
-
-    local Main = Create("Frame", {
-        Name = "Main",
-        Size = UDim2.fromOffset(720, 475),
-        Position = UDim2.new(0.5, -360, 0.5, -237),
-        BackgroundColor3 = Elerium.Theme.Background,
-        BackgroundTransparency = 0.08,
-        BorderSizePixel = 0,
-        ClipsDescendants = true
-    }, Screen)
-
-    Corner(Main, 16)
-    Stroke(Main, Elerium.Theme.Accent, 0.35)
-    Gradient(Main, Color3.fromRGB(25, 20, 42), Elerium.Theme.Background, 35)
-
-    -- TOP BAR
-
-    local Topbar = Create("Frame", {
-        Size = UDim2.new(1, 0, 0, 55),
-        BackgroundColor3 = Color3.fromRGB(23, 20, 37),
-        BackgroundTransparency = 0.12,
-        BorderSizePixel = 0
-    }, Main)
-
-    local Logo = Create("Frame", {
-        Size = UDim2.fromOffset(34, 34),
-        Position = UDim2.fromOffset(15, 10),
-        BackgroundColor3 = Elerium.Theme.Accent,
-        BorderSizePixel = 0
-    }, Topbar)
-
-    Corner(Logo, 10)
-    Gradient(Logo, Elerium.Theme.Accent, Elerium.Theme.AccentDark)
-
-    local LogoText = Create("TextLabel", {
-        BackgroundTransparency = 1,
-        Size = UDim2.fromScale(1, 1),
-        Text = "E",
-        TextColor3 = Color3.new(1, 1, 1),
-        Font = Enum.Font.GothamBold,
-        TextSize = 21
-    }, Logo)
-
-    local Title = MakeLabel(
-        Topbar,
-        options.Title or "ELERIUM",
-        16,
-        Elerium.Theme.Text,
-        Enum.Font.GothamBold
-    )
-
-    Title.Position = UDim2.fromOffset(60, 7)
-    Title.Size = UDim2.new(0, 250, 0, 23)
-
-    local Subtitle = MakeLabel(
-        Topbar,
-        options.Subtitle or "GLASS INTERFACE",
-        9,
-        Elerium.Theme.Muted,
-        Enum.Font.GothamMedium
-    )
-
-    Subtitle.Position = UDim2.fromOffset(61, 29)
-    Subtitle.Size = UDim2.new(0, 250, 0, 15)
-
-    local Close = Create("TextButton", {
-        Size = UDim2.fromOffset(32, 32),
-        Position = UDim2.new(1, -45, 0, 11),
-        BackgroundColor3 = Color3.fromRGB(60, 38, 70),
-        Text = "×",
-        TextSize = 23,
-        Font = Enum.Font.Gotham,
-        TextColor3 = Elerium.Theme.Text,
-        AutoButtonColor = false
-    }, Topbar)
-
-    Corner(Close, 9)
-
-    Close.MouseButton1Click:Connect(function()
-        Screen:Destroy()
-    end)
-
-    -- DRAGGING
-
-    local dragging = false
-    local dragStart
-    local startPosition
-
-    Topbar.InputBegan:Connect(function(input)
-        if input.UserInputType == Enum.UserInputType.MouseButton1 then
-            dragging = true
-            dragStart = input.Position
-            startPosition = Main.Position
-        end
-    end)
-
-    UserInputService.InputChanged:Connect(function(input)
-        if dragging and input.UserInputType == Enum.UserInputType.MouseMovement then
-            local delta = input.Position - dragStart
-
-            Main.Position = UDim2.new(
-                startPosition.X.Scale,
-                startPosition.X.Offset + delta.X,
-                startPosition.Y.Scale,
-                startPosition.Y.Offset + delta.Y
-            )
-        end
-    end)
-
-    UserInputService.InputEnded:Connect(function(input)
-        if input.UserInputType == Enum.UserInputType.MouseButton1 then
-            dragging = false
-        end
-    end)
-
-    -- SIDEBAR
-
-    local Sidebar = Create("Frame", {
-        Position = UDim2.fromOffset(0, 55),
-        Size = UDim2.new(0, 165, 1, -55),
-        BackgroundColor3 = Elerium.Theme.Sidebar,
-        BackgroundTransparency = 0.08,
-        BorderSizePixel = 0
-    }, Main)
-
-    local TabList = Create("ScrollingFrame", {
-        Position = UDim2.fromOffset(10, 15),
-        Size = UDim2.new(1, -20, 1, -30),
-        BackgroundTransparency = 1,
-        BorderSizePixel = 0,
-        ScrollBarThickness = 2,
-        ScrollBarImageColor3 = Elerium.Theme.Accent,
-        CanvasSize = UDim2.new()
-    }, Sidebar)
-
-    MakeList(TabList, 7)
-
-    -- CONTENT
-
-    local Content = Create("Frame", {
-        Position = UDim2.fromOffset(165, 55),
-        Size = UDim2.new(1, -165, 1, -55),
-        BackgroundTransparency = 1,
-        BorderSizePixel = 0
-    }, Main)
-
-    local function SelectTab(tab)
-        for _, other in ipairs(Tabs) do
-            other.Page.Visible = false
-            Tween(other.Button, {
-                BackgroundColor3 = Elerium.Theme.Sidebar,
-                TextColor3 = Elerium.Theme.Muted
-            })
-        end
-
-        tab.Page.Visible = true
-
-        Tween(tab.Button, {
-            BackgroundColor3 = Elerium.Theme.CardHover,
-            TextColor3 = Elerium.Theme.Text
-        })
-    end
-
-    -- TAB CREATION
-
-    function Window:Tab(name)
-        local Tab = {}
-
-        local TabButton = Create("TextButton", {
-            Size = UDim2.new(1, 0, 0, 39),
-            BackgroundColor3 = Elerium.Theme.Sidebar,
-            BackgroundTransparency = 0.1,
-            Text = "   " .. name,
-            TextColor3 = Elerium.Theme.Muted,
-            TextSize = 12,
-            Font = Enum.Font.GothamSemibold,
-            TextXAlignment = Enum.TextXAlignment.Left,
-            AutoButtonColor = false
-        }, TabList)
-
-        Corner(TabButton, 9)
-
-        local Page = Create("ScrollingFrame", {
-            Size = UDim2.new(1, -30, 1, -30),
-            Position = UDim2.fromOffset(15, 15),
-            BackgroundTransparency = 1,
-            BorderSizePixel = 0,
-            ScrollBarThickness = 3,
-            ScrollBarImageColor3 = Elerium.Theme.Accent,
-            CanvasSize = UDim2.new(),
-            Visible = false
-        }, Content)
-
-        MakeList(Page, 12)
-
-        Tab.Button = TabButton
-        Tab.Page = Page
-
-        table.insert(Tabs, Tab)
-
-        TabButton.MouseButton1Click:Connect(function()
-            SelectTab(Tab)
-        end)
-
-        function Tab:Show()
-            SelectTab(Tab)
-        end
-
-        -- SECTION
-
-        function Tab:Section(sectionName)
-            local Section = {}
-
-            local Container = Create("Frame", {
-                Size = UDim2.new(1, 0, 0, 50),
-                BackgroundColor3 = Elerium.Theme.Card,
-                BackgroundTransparency = 0.17,
-                BorderSizePixel = 0,
-                AutomaticSize = Enum.AutomaticSize.Y
-            }, Page)
-
-            Corner(Container, 12)
-            Stroke(Container, Elerium.Theme.Border, 0.75)
-
-            local Padding = Create("UIPadding", {
-                PaddingTop = UDim.new(0, 12),
-                PaddingBottom = UDim.new(0, 12),
-                PaddingLeft = UDim.new(0, 12),
-                PaddingRight = UDim.new(0, 12)
-            }, Container)
-
-            local SectionTitle = MakeLabel(
-                Container,
-                sectionName,
-                13,
-                Elerium.Theme.Accent,
-                Enum.Font.GothamBold
-            )
-
-            SectionTitle.Size = UDim2.new(1, 0, 0, 23)
-
-            local Elements = Create("Frame", {
-                Position = UDim2.fromOffset(0, 30),
-                Size = UDim2.new(1, 0, 0, 0),
-                BackgroundTransparency = 1
-            }, Container)
-
-            MakeList(Elements, 8)
-
-            function Section:AddLabel(text)
-                local Label = MakeLabel(
-                    Elements,
-                    text,
-                    12,
-                    Elerium.Theme.Muted
-                )
-
-                Label.Size = UDim2.new(1, 0, 0, 24)
-                return Label
-            end
-
-            function Section:AddButton(text, callback)
-                local Button = Create("TextButton", {
-                    Size = UDim2.new(1, 0, 0, 38),
-                    BackgroundColor3 = Elerium.Theme.CardHover,
-                    Text = text,
-                    TextColor3 = Elerium.Theme.Text,
-                    TextSize = 12,
-                    Font = Enum.Font.GothamSemibold,
-                    AutoButtonColor = false
-                }, Elements)
-
-                Corner(Button, 9)
-                Stroke(Button, Elerium.Theme.Accent, 0.75)
-
-                Button.MouseEnter:Connect(function()
-                    Tween(Button, {
-                        BackgroundColor3 = Elerium.Theme.AccentDark
-                    })
-                end)
-
-                Button.MouseLeave:Connect(function()
-                    Tween(Button, {
-                        BackgroundColor3 = Elerium.Theme.CardHover
-                    })
-                end)
-
-                Button.MouseButton1Click:Connect(function()
-                    if callback then
-                        task.spawn(callback)
-                    end
-                end)
-
-                return Button
-            end
-
-            function Section:AddToggle(text, default, callback)
-                local Enabled = default or false
-
-                local Holder = Create("Frame", {
-                    Size = UDim2.new(1, 0, 0, 38),
-                    BackgroundTransparency = 1
-                }, Elements)
-
-                MakeLabel(
-                    Holder,
-                    text,
-                    12,
-                    Elerium.Theme.Text
-                ).Size = UDim2.new(1, -60, 1, 0)
-
-                local Switch = Create("TextButton", {
-                    Size = UDim2.fromOffset(39, 21),
-                    Position = UDim2.new(1, -42, 0.5, -10),
-                    BackgroundColor3 = Enabled and Elerium.Theme.Accent or Color3.fromRGB(65, 62, 80),
-                    Text = "",
-                    AutoButtonColor = false
-                }, Holder)
-
-                Corner(Switch, 20)
-
-                local Dot = Create("Frame", {
-                    Size = UDim2.fromOffset(15, 15),
-                    Position = Enabled and UDim2.new(1, -18, 0.5, -7) or UDim2.fromOffset(3, 3),
-                    BackgroundColor3 = Color3.new(1, 1, 1),
-                    BorderSizePixel = 0
-                }, Switch)
-
-                Corner(Dot, 20)
-
-                local function Update()
-                    Tween(Switch, {
-                        BackgroundColor3 = Enabled and Elerium.Theme.Accent or Color3.fromRGB(65, 62, 80)
-                    })
-
-                    Tween(Dot, {
-                        Position = Enabled and UDim2.new(1, -18, 0.5, -7) or UDim2.fromOffset(3, 3)
-                    })
-
-                    if callback then
-                        task.spawn(callback, Enabled)
-                    end
-                end
-
-                Switch.MouseButton1Click:Connect(function()
-                    Enabled = not Enabled
-                    Update()
-                end)
-
-                return {
-                    Set = function(_, value)
-                        Enabled = value
-                        Update()
-                    end,
-                    Get = function()
-                        return Enabled
-                    end
-                }
-            end
-
-            function Section:AddInput(text, placeholder, callback)
-                local Holder = Create("Frame", {
-                    Size = UDim2.new(1, 0, 0, 58),
-                    BackgroundTransparency = 1
-                }, Elements)
-
-                MakeLabel(Holder, text, 11, Elerium.Theme.Muted)
-
-                local Input = Create("TextBox", {
-                    Position = UDim2.fromOffset(0, 25),
-                    Size = UDim2.new(1, 0, 0, 31),
-                    BackgroundColor3 = Elerium.Theme.Background,
-                    BackgroundTransparency = 0.1,
-                    Text = "",
-                    PlaceholderText = placeholder or "Enter text...",
-                    PlaceholderColor3 = Elerium.Theme.Muted,
-                    TextColor3 = Elerium.Theme.Text,
-                    TextSize = 11,
-                    Font = Enum.Font.Gotham,
-                    ClearTextOnFocus = false
-                }, Holder)
-
-                Corner(Input, 8)
-                Stroke(Input, Elerium.Theme.Border, 0.8)
-
-                Input.FocusLost:Connect(function()
-                    if callback then
-                        task.spawn(callback, Input.Text)
-                    end
-                end)
-
-                return Input
-            end
-
-            function Section:AddDropdown(text, values, callback)
-                local Holder = Create("Frame", {
-                    Size = UDim2.new(1, 0, 0, 58),
-                    BackgroundTransparency = 1
-                }, Elements)
-
-                MakeLabel(Holder, text, 11, Elerium.Theme.Muted)
-
-                local Drop = Create("TextButton", {
-                    Position = UDim2.fromOffset(0, 25),
-                    Size = UDim2.new(1, 0, 0, 31),
-                    BackgroundColor3 = Elerium.Theme.Background,
-                    Text = "Select option  ▼",
-                    TextColor3 = Elerium.Theme.Text,
-                    TextSize = 11,
-                    Font = Enum.Font.Gotham,
-                    AutoButtonColor = false
-                }, Holder)
-
-                Corner(Drop, 8)
-                Stroke(Drop, Elerium.Theme.Border, 0.8)
-
-                local Menu = Create("Frame", {
-                    Position = UDim2.fromOffset(0, 60),
-                    Size = UDim2.new(1, 0, 0, 0),
-                    BackgroundColor3 = Elerium.Theme.Sidebar,
-                    Visible = false,
-                    ZIndex = 5,
-                    ClipsDescendants = true
-                }, Holder)
-
-                Corner(Menu, 8)
-                Stroke(Menu, Elerium.Theme.Accent, 0.6)
-
-                local MenuList = Create("UIListLayout", {
-                    Padding = UDim.new(0, 3)
-                }, Menu)
-
-                local Open = false
-
-                for _, value in ipairs(values or {}) do
-                    local Option = Create("TextButton", {
-                        Size = UDim2.new(1, -8, 0, 27),
-                        BackgroundColor3 = Elerium.Theme.Card,
-                        BackgroundTransparency = 0.1,
-                        Text = tostring(value),
-                        TextColor3 = Elerium.Theme.Text,
-                        TextSize = 11,
-                        Font = Enum.Font.Gotham,
-                        AutoButtonColor = false,
-                        ZIndex = 6
-                    }, Menu)
-
-                    Option.MouseButton1Click:Connect(function()
-                        Drop.Text = tostring(value) .. "  ▼"
-                        Open = false
-                        Menu.Visible = false
-                        Holder.Size = UDim2.new(1, 0, 0, 58)
-
-                        if callback then
-                            task.spawn(callback, value)
-                        end
-                    end)
-                end
-
-                Drop.MouseButton1Click:Connect(function()
-                    Open = not Open
-                    Menu.Visible = Open
-
-                    if Open then
-                        local height = math.min(#values * 30 + 5, 120)
-                        Menu.Size = UDim2.new(1, 0, 0, height)
-                        Holder.Size = UDim2.new(1, 0, 0, 65 + height)
-                    else
-                        Holder.Size = UDim2.new(1, 0, 0, 58)
-                    end
-                end)
-
-                return Drop
-            end
-
-            function Section:AddSlider(text, min, max, default, callback)
-                local Value = default or min
-
-                local Holder = Create("Frame", {
-                    Size = UDim2.new(1, 0, 0, 58),
-                    BackgroundTransparency = 1
-                }, Elements)
-
-                local Name = MakeLabel(Holder, text, 11, Elerium.Theme.Muted)
-                Name.Size = UDim2.new(0.75, 0, 0, 20)
-
-                local Number = Create("TextLabel", {
-                    Position = UDim2.new(0.75, 0, 0, 0),
-                    Size = UDim2.new(0.25, 0, 0, 20),
-                    BackgroundTransparency = 1,
-                    Text = tostring(Value),
-                    TextColor3 = Elerium.Theme.Accent,
-                    TextSize = 11,
-                    Font = Enum.Font.GothamBold,
-                    TextXAlignment = Enum.TextXAlignment.Right
-                }, Holder)
-
-                local Bar = Create("TextButton", {
-                    Position = UDim2.fromOffset(0, 29),
-                    Size = UDim2.new(1, 0, 0, 7),
-                    BackgroundColor3 = Color3.fromRGB(60, 55, 75),
-                    Text = "",
-                    AutoButtonColor = false
-                }, Holder)
-
-                Corner(Bar, 10)
-
-                local Fill = Create("Frame", {
-                    Size = UDim2.new((Value - min) / (max - min), 0, 1, 0),
-                    BackgroundColor3 = Elerium.Theme.Accent,
-                    BorderSizePixel = 0
-                }, Bar)
-
-                Corner(Fill, 10)
-
-                local function Set(value)
-                    Value = math.clamp(value, min, max)
-                    local percent = (Value - min) / (max - min)
-
-                    Fill.Size = UDim2.new(percent, 0, 1, 0)
-                    Number.Text = tostring(math.floor(Value))
-
-                    if callback then
-                        task.spawn(callback, Value)
-                    end
-                end
-
-                local sliding = false
-
-                Bar.MouseButton1Down:Connect(function()
-                    sliding = true
-                end)
-
-                UserInputService.InputChanged:Connect(function(input)
-                    if sliding and input.UserInputType == Enum.UserInputType.MouseMovement then
-                        local percent = math.clamp(
-                            (input.Position.X - Bar.AbsolutePosition.X) / Bar.AbsoluteSize.X,
-                            0,
-                            1
-                        )
-
-                        Set(min + (max - min) * percent)
-                    end
-                end)
-
-                UserInputService.InputEnded:Connect(function(input)
-                    if input.UserInputType == Enum.UserInputType.MouseButton1 then
-                        sliding = false
-                    end
-                end)
-
-                return {
-                    Set = function(_, value)
-                        Set(value)
-                    end,
-                    Get = function()
-                        return Value
-                    end
-                }
-            end
-
-            return Section
-        end
-
-        return Tab
-    end
-
-    -- FIRST TAB
-    Window:Tab("Home"):Show()
-
-    function Window:Destroy()
-        Screen:Destroy()
-    end
-
-    return Window
+local function container(parent)
+	local Container = {}
+
+	function Container:AddLabel(value)
+		return make("TextLabel", { Text = value, TextSize = 14, Font = Enum.Font.BuilderSansMedium, TextColor3 = WHITE, TextXAlignment = Enum.TextXAlignment.Left, BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 20), LayoutOrder = nextOrder() }, parent)
+	end
+
+	function Container:AddButton(title, callback)
+		button(parent, title).Activated:Connect(callback)
+	end
+
+	function Container:AddSwitch(title, callback)
+		local state = false
+		local row = button(parent, "○  " .. title)
+		row.Activated:Connect(function()
+			state = not state
+			row.Text = (state and "●  " or "○  ") .. title
+			row.TextColor3 = state and ACCENT or WHITE
+			callback(state)
+		end)
+	end
+
+	function Container:AddSlider(title, min, max, callback)
+		local bar = button(parent, `{title}: {min}`)
+		local fill = make("Frame", { BackgroundColor3 = ACCENT, BackgroundTransparency = 0.6, Size = UDim2.fromScale(0, 1) }, bar)
+		make("UICorner", { CornerRadius = UDim.new(0, 6) }, fill)
+		local function set(x)
+			local alpha = math.clamp((x - bar.AbsolutePosition.X) / bar.AbsoluteSize.X, 0, 1)
+			local value = math.round(min + (max - min) * alpha)
+			fill.Size = UDim2.fromScale(alpha, 1)
+			bar.Text = `{title}: {value}`
+			callback(value)
+		end
+		bar.InputBegan:Connect(function(input)
+			if isPress(input) then
+				set(input.Position.X)
+			end
+		end)
+		draggable(bar, function() end, function(_, position) set(position.X) end)
+	end
+
+	function Container:AddTextBox(placeholder, callback)
+		local box = make("TextBox", { Text = "", PlaceholderText = placeholder, ClearTextOnFocus = false, TextSize = 14, Font = Enum.Font.BuilderSansMedium, TextColor3 = WHITE, BackgroundColor3 = WHITE, Size = UDim2.new(1, 0, 0, 28), LayoutOrder = nextOrder() }, parent)
+		glass(box, 0.93)
+		box.FocusLost:Connect(function() callback(box.Text) end)
+	end
+
+	function Container:AddFolder(title)
+		local header = button(parent, "▸  " .. title)
+		local inner = make("Frame", { Size = UDim2.new(1, -12, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, Visible = false, LayoutOrder = nextOrder() }, parent)
+		make("UIPadding", { PaddingLeft = UDim.new(0, 12) }, inner)
+		stack(inner)
+		header.Activated:Connect(function()
+			inner.Visible = not inner.Visible
+			header.Text = (inner.Visible and "▾  " or "▸  ") .. title
+		end)
+		return container(inner)
+	end
+
+	function Container:AddDropdown(title, values, callback)
+		local folder = make("Frame", { Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, LayoutOrder = nextOrder() }, parent)
+		stack(folder)
+		local header = button(folder, title .. "  ▾")
+		local list = make("Frame", { Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, Visible = false, LayoutOrder = nextOrder() }, folder)
+		stack(list)
+		header.Activated:Connect(function() list.Visible = not list.Visible end)
+		for _, value in values do
+			button(list, tostring(value)).Activated:Connect(function()
+				header.Text = `{title}: {value}  ▾`
+				list.Visible = false
+				callback(value)
+			end)
+		end
+	end
+
+	return Container
 end
 
-return Elerium
+local gui = make("ScreenGui", { Name = "GlassWindow", ResetOnSpawn = false }, Players.LocalPlayer:WaitForChild("PlayerGui"))
+local windows = 0
+local Library = {}
+
+function Library:AddWindow(title)
+	local window = make("Frame", { Size = UDim2.fromOffset(340, 360), Position = UDim2.fromOffset(60 + windows * 360, 80), BackgroundColor3 = DARK, ClipsDescendants = true, Active = true }, gui)
+	glass(window, 0.28, 10)
+	windows += 1
+
+	local top = make("Frame", { Size = UDim2.new(1, 0, 0, 32), BackgroundColor3 = WHITE, Active = true }, window)
+	glass(top, 0.9, 10)
+	local arrow = button(top, "▾", UDim2.fromOffset(24, 24))
+	arrow.Position = UDim2.fromOffset(4, 4)
+	make("TextLabel", { Text = title, TextSize = 15, Font = Enum.Font.BuilderSansBold, TextColor3 = WHITE, TextXAlignment = Enum.TextXAlignment.Left, BackgroundTransparency = 1, Position = UDim2.fromOffset(36, 0), Size = UDim2.new(1, -70, 1, 0) }, top)
+	local close = button(top, "×", UDim2.fromOffset(24, 24))
+	close.Position = UDim2.new(1, -28, 0, 4)
+	close.Activated:Connect(function() window:Destroy() end)
+
+	local tabs = make("ScrollingFrame", { Position = UDim2.fromOffset(8, 38), Size = UDim2.new(1, -16, 0, 28), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 0, CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.X, ScrollingDirection = Enum.ScrollingDirection.X }, window)
+	stack(tabs, Enum.FillDirection.Horizontal)
+	local body = make("Frame", { Position = UDim2.fromOffset(8, 72), Size = UDim2.new(1, -16, 1, -88), BackgroundTransparency = 1 }, window)
+	local grip = make("TextButton", { Text = "◢", TextSize = 12, TextColor3 = WHITE, TextTransparency = 0.5, BackgroundTransparency = 1, Size = UDim2.fromOffset(16, 16), Position = UDim2.new(1, -16, 1, -16) }, window)
+
+	local startPosition, startSize
+	draggable(top, function() startPosition = window.Position end, function(delta)
+		window.Position = startPosition + UDim2.fromOffset(delta.X, delta.Y)
+	end)
+	draggable(grip, function() startSize = window.Size end, function(delta)
+		window.Size = UDim2.fromOffset(math.max(260, startSize.X.Offset + delta.X), math.max(200, startSize.Y.Offset + delta.Y))
+	end)
+
+	local open, fullSize = true, window.Size
+	arrow.Activated:Connect(function()
+		if open then
+			fullSize = window.Size
+		end
+		open = not open
+		arrow.Text = open and "▾" or "▸"
+		tabs.Visible, body.Visible, grip.Visible = open, open, open
+		Tween:Create(window, TweenInfo.new(0.15), { Size = open and fullSize or UDim2.fromOffset(fullSize.X.Offset, 32) }):Play()
+	end)
+
+	local pages = {}
+	local function select(page)
+		for other, tab in pages do
+			other.Visible = other == page
+			tab.TextColor3 = other == page and ACCENT or WHITE
+		end
+	end
+
+	local Window = {}
+	function Window:AddTab(name)
+		local tab = button(tabs, name, UDim2.fromOffset(90, 26))
+		local page = make("ScrollingFrame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 3, CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y, Visible = false }, body)
+		stack(page)
+		make("UIPadding", { PaddingRight = UDim.new(0, 6), PaddingLeft = UDim.new(0, 1), PaddingTop = UDim.new(0, 1) }, page)
+		local first = next(pages) == nil
+		pages[page] = tab
+		tab.Activated:Connect(function() select(page) end)
+		if first then
+			select(page)
+		end
+		return container(page)
+	end
+	return Window
+end
+
+return Library
