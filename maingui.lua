@@ -23,8 +23,8 @@ ICONS.user = ICONS.ghost
 
 ---------------------------------------------------------------- UI-Bibliothek
 local WHITE = Color3.new(1, 1, 1)
-local ACCENT = Color3.fromRGB(214, 48, 62)
-local DARK = Color3.fromRGB(14, 34, 26)
+local ACCENT = Color3.fromRGB(176, 62, 66)
+local DARK = Color3.fromRGB(27, 30, 29)
 
 local function make(class, props, parent)
 	local object = Instance.new(class)
@@ -62,16 +62,13 @@ local function glass(object, radius, transparency)
 	object.BackgroundTransparency = transparency or 0.92
 	make("UICorner", { CornerRadius = UDim.new(0, radius or 10) }, object)
 	local stroke = make("UIStroke", { Color = WHITE, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, object)
-	make("UIGradient", { Rotation = 60, Transparency = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 0.45),
-		NumberSequenceKeypoint.new(0.5, 0.92),
-		NumberSequenceKeypoint.new(1, 0.7),
-	}) }, stroke)
+	stroke.Transparency = 0.91
 	return object
 end
 
 -- Weicher Leuchtschein aus mehreren Ringen
 local function glow(object, layers, width, color)
+	if true then return end -- schlichter Look: kein Leuchten
 	local radius = object:FindFirstChildOfClass("UICorner")
 	for i = 1, layers do
 		local grow = (i - 1) * width * 2
@@ -120,20 +117,6 @@ local function card(parent, height)
 		Size = UDim2.new(1, 0, 0, height or 38), LayoutOrder = nextOrder(),
 	}, parent)
 	glass(button, 6)
-	button.ClipsDescendants = true
-	local press = make("UIScale", {}, button)
-	button.InputBegan:Connect(function(input)
-		if input.UserInputType ~= Enum.UserInputType.MouseButton1 and input.UserInputType ~= Enum.UserInputType.Touch then
-			return
-		end
-		press.Scale = 0.97
-		tween(press, { Scale = 1 })
-		local ripple = make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(0, 0), Position = UDim2.fromOffset(input.Position.X - button.AbsolutePosition.X, input.Position.Y - button.AbsolutePosition.Y), BackgroundColor3 = ACCENT, BackgroundTransparency = 0.6 }, button)
-		make("UICorner", { CornerRadius = UDim.new(1, 0) }, ripple)
-		local grow = Tween:Create(ripple, TweenInfo.new(0.5), { Size = UDim2.fromOffset(420, 420), BackgroundTransparency = 1 })
-		grow.Completed:Connect(function() ripple:Destroy() end)
-		grow:Play()
-	end)
 	button.MouseEnter:Connect(function() tween(button, { BackgroundTransparency = 0.85 }) end)
 	button.MouseLeave:Connect(function() tween(button, { BackgroundTransparency = 0.92 }) end)
 	return button
@@ -156,7 +139,7 @@ local top = make("Frame", { Size = UDim2.fromOffset(276, 64), BackgroundTranspar
 local pill = glass(make("Frame", { Size = UDim2.fromOffset(68, 28), Position = UDim2.fromOffset(14, 18) }, top), 14, 0.95)
 make("ImageLabel", { Image = LOGO, Size = UDim2.fromOffset(40, 40), Position = UDim2.fromOffset(92, 12), BackgroundTransparency = 1 }, top)
 local titleLabel = text(top, "Mac Hub", 17, { Font = Enum.Font.BuilderSansBold, Position = UDim2.fromOffset(142, 13), Size = UDim2.fromOffset(130, 20) })
-text(top, "🎄 Frohe Weihnachten", 13, { TextColor3 = Color3.fromRGB(232, 184, 72), Position = UDim2.fromOffset(142, 33), Size = UDim2.fromOffset(130, 18) })
+text(top, "Winter Edition", 13, { TextTransparency = 0.5, Position = UDim2.fromOffset(142, 33), Size = UDim2.fromOffset(130, 18) })
 
 local function light(x, color, symbol)
 	local button = make("TextButton", { Text = "", TextSize = 13, Font = Enum.Font.BuilderSansBold, TextColor3 = Color3.fromRGB(60, 30, 20), BackgroundColor3 = color, AutoButtonColor = false, Size = UDim2.fromOffset(13, 13), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(x + 6, 32), ZIndex = 3 }, top)
@@ -165,12 +148,12 @@ local function light(x, color, symbol)
 	glow(button, 3, 2, color)
 	local function show(on)
 		button.Text = on and symbol or ""
-		tween(pop, { Scale = on and 1.35 or 1 })
+		
 	end
 	button.MouseEnter:Connect(function() show(true) end)
 	button.MouseLeave:Connect(function() show(false) end)
-	button.MouseButton1Down:Connect(function() tween(pop, { Scale = 0.8 }) end)
-	button.MouseButton1Up:Connect(function() tween(pop, { Scale = 1.35 }) end)
+	button.MouseButton1Down:Connect(function() tween(pop, { Scale = 0.9 }) end)
+	button.MouseButton1Up:Connect(function() tween(pop, { Scale = 1 }) end)
 	return button
 end
 local close = light(19, Color3.fromRGB(255, 95, 87), "×")
@@ -241,7 +224,7 @@ local function addTab(name, icon)
 	theme(marker, function(c) marker.BackgroundColor3 = c end)
 	local tile = make("Frame", { Size = UDim2.fromOffset(28, 28), Position = UDim2.fromOffset(12, 9) }, button)
 	make("UICorner", { CornerRadius = UDim.new(0, 8) }, tile)
-	theme(tile, function(c) tile.BackgroundColor3 = c end)
+	tile.BackgroundTransparency = 1
 	glow(tile, 3, 2)
 	local id = type(icon) == "number" and icon or ICONS[icon] or 0
 	local source = ICONS[icon] and `rbxassetid://{id}` or `rbxthumb://type=Asset&id={id}&w=150&h=150`
@@ -250,12 +233,6 @@ local function addTab(name, icon)
 	else
 		text(tile, string.sub(name, 1, 1), 16, { Font = Enum.Font.BuilderSansBold, TextXAlignment = Enum.TextXAlignment.Center })
 	end
-	button.MouseEnter:Connect(function()
-		tween(tile, { Position = UDim2.fromOffset(16, 9), Rotation = 8 })
-	end)
-	button.MouseLeave:Connect(function()
-		tween(tile, { Position = UDim2.fromOffset(12, 9), Rotation = 0 })
-	end)
 	text(button, name, 15, { Position = UDim2.fromOffset(50, 0), Size = UDim2.new(1, -58, 1, 0) })
 	local page = make("ScrollingFrame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ScrollBarThickness = 2, CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y, Visible = false }, body)
 	stack(page, 8)
@@ -553,35 +530,19 @@ end)
 
 local colors = section(settingsPage, "Farben")
 for _, preset in {
-	{ "Weihnachtsrot", Color3.fromRGB(214, 48, 62) }, { "Gold", Color3.fromRGB(232, 184, 72) }, { "Fluent", Color3.fromRGB(96, 205, 255) }, { "Orange", Color3.fromRGB(255, 146, 48) }, { "Blau", Color3.fromRGB(10, 132, 255) },
+	{ "Weihnachtsrot", Color3.fromRGB(176, 62, 66) }, { "Gold", Color3.fromRGB(232, 184, 72) }, { "Fluent", Color3.fromRGB(96, 205, 255) }, { "Orange", Color3.fromRGB(255, 146, 48) }, { "Blau", Color3.fromRGB(10, 132, 255) },
 	{ "Lila", Color3.fromRGB(175, 82, 222) }, { "Pink", Color3.fromRGB(255, 55, 95) },
 	{ "Grün", Color3.fromRGB(48, 209, 88) },
 } do
 	addButton(colors, preset[1], function() setAccent(preset[2]) end)
 end
-local rgb = { 214, 48, 62 }
+local rgb = { 176, 62, 66 }
 for index, name in { "Rot", "Grün", "Blau" } do
 	addSlider(colors, name, 0, 255, rgb[index], function(value)
 		rgb[index] = value
 		setAccent(Color3.fromRGB(rgb[1], rgb[2], rgb[3]))
 	end)
 end
-local rainbow = false
-addSwitch(colors, "Regenbogen", false, function(on) rainbow = on end)
-
-local border = window:FindFirstChildOfClass("UIStroke")
-border.Thickness = 2
-local borderGradient = border:FindFirstChildOfClass("UIGradient")
-theme(border, function(c) border.Color = c end)
-game:GetService("RunService").RenderStepped:Connect(function(delta)
-	if window.Visible then
-		borderGradient.Rotation = (borderGradient.Rotation + delta * 90) % 360
-	end
-	if rainbow then
-		setAccent(Color3.fromHSV(os.clock() * 0.15 % 1, 0.75, 1))
-	end
-end)
-
 glow(window, 6, 4)
 
 notify("Mac Hub", "Gelb = minimieren, Rot = schliessen")
@@ -644,9 +605,10 @@ end)
 local fxPage = addTab("Effekte", "sparkles")
 pages[fxPage].LayoutOrder = 10001
 local fx = section(fxPage, "An / Aus")
-addSwitch(fx, "Schnee", true, function(on) particles.Visible = on end)
-addSwitch(fx, "Farbverlauf", true, function(on) shine.Visible = on end)
-addSwitch(fx, "FPS-Anzeige", true, function(on) hud.Visible = on end)
+particles.Visible, shine.Visible, hud.Visible = false, false, false
+addSwitch(fx, "Schnee", false, function(on) particles.Visible = on end)
+addSwitch(fx, "Farbverlauf", false, function(on) shine.Visible = on end)
+addSwitch(fx, "FPS-Anzeige", false, function(on) hud.Visible = on end)
 
 local themes = section(fxPage, "Hintergrund")
 for _, entry in {
@@ -675,26 +637,7 @@ UIS.InputBegan:Connect(function(input)
 	end
 end)
 
--- Intro mit Ladebalken
-local intro = make("Frame", { Size = UDim2.fromOffset(260, 170), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5) }, gui)
-glass(intro, 22)
-intro.BackgroundColor3 = DARK
-intro.BackgroundTransparency = 0.1
-glow(intro, 6, 4)
-local introLogo = make("ImageLabel", { Image = LOGO, BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, 60), Size = UDim2.fromOffset(20, 20) }, intro)
-text(intro, "Mac Hub lädt...", 15, { Position = UDim2.fromOffset(0, 108), Size = UDim2.new(1, 0, 0, 20), TextXAlignment = Enum.TextXAlignment.Center })
-local track = make("Frame", { Size = UDim2.new(1, -50, 0, 6), Position = UDim2.fromOffset(25, 142), BackgroundColor3 = WHITE, BackgroundTransparency = 0.85 }, intro)
-make("UICorner", {}, track)
-local load = make("Frame", { Size = UDim2.fromScale(0, 1) }, track)
-make("UICorner", {}, load)
-theme(load, function(c) load.BackgroundColor3 = c end)
-
-Tween:Create(introLogo, TweenInfo.new(0.8, Enum.EasingStyle.Back), { Size = UDim2.fromOffset(74, 74), Rotation = 360 }):Play()
-Tween:Create(load, TweenInfo.new(1.8, Enum.EasingStyle.Quad), { Size = UDim2.fromScale(1, 1) }):Play()
-task.delay(2, function()
-	intro:Destroy()
-	setOpen(true)
-end)
+setOpen(true)
 
 ---------------------------------------------------------------- Oeffentliche API
 local Library = {}
